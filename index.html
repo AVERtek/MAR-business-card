@@ -132,20 +132,38 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      text-decoration: none;
       cursor: pointer;
       white-space: nowrap;
       margin-top: 14px;
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
-    .btn-ar:hover {
+    .btn-ar:hover:not(:disabled) {
       background-color: var(--accent-gold);
       color: #181a1c;
     }
 
-    .ar-img-shim {
-      display: none;
+    .btn-ar:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-ar span {
+      pointer-events: none;
+    }
+
+    /* Hide 2D preview & default AR badge just like Alexan West End */
+    model-viewer#arViewer {
+      width: 1px;
+      height: 1px;
+      position: absolute;
+      opacity: 0;
+      overflow: hidden;
+      --progress-bar-color: transparent;
+    }
+
+    model-viewer::part(default-ar-button) {
+      display: none !important;
     }
 
     .footer {
@@ -223,6 +241,9 @@
 </head>
 <body>
 
+  <!-- Dedicated Audio Asset -->
+  <audio id="audio-ar" src="audio/your-audio.mp3" preload="none" loop></audio>
+
   <main class="card">
     <img src="images/MAR Head Shot 2026.jpg" alt="Michael Renzi Profile Photo" class="avatar" />
 
@@ -240,18 +261,30 @@
       <a href="https://www.linkedin.com/in/michael-renzi-7053634/" target="_blank" rel="noopener" class="link-btn">LinkedIn</a>
     </div>
 
-    <!-- Real anchor tag required for native iOS Quick Look (img must be first child) & Android Scene Viewer -->
-    <a id="arLaunchLink" class="btn-ar" href="https://avertek.github.io/MAR-business-card/models/Turbo_Engine_Animation.usdz">
-      <img class="ar-img-shim" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />Launch 4D AR Experience
-    </a>
+    <!-- Alexan West End style model-viewer with hidden slotted ar-button -->
+    <model-viewer
+      id="arViewer"
+      src="models/turbo_engine_animation.glb"
+      ios-src="models/Turbo_Engine_Animation.usdz"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-placement="floor"
+      ar-scale="auto"
+      loading="eager"
+      autoplay
+      interaction-prompt="none"
+      alt="AVERtek 4D AR Experience">
+      <button slot="ar-button" style="display:none;"></button>
+    </model-viewer>
+
+    <button id="ar-button-main" type="button" class="btn-ar" disabled>
+      <span class="btn-text">Loading (0%)</span>
+    </button>
 
     <div class="footer">
       Tap "Save Contact" to add directly to your phone
     </div>
   </main>
-
-  <!-- Audio triggered on AR launch: replace src with your actual audio file -->
-  <audio id="arAudio" src="audio/your-audio.mp3" preload="auto" playsinline></audio>
 
   <!-- QR Code Modal -->
   <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" onclick="handleBackdropClick(event, 'qrModal')">
@@ -274,63 +307,16 @@
     </div>
   </div>
 
+  <!-- Pinned production build matching Alexan West End -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
   <script>
-    const BASE_URL = "https://avertek.github.io/MAR-business-card";
-    const PUBLIC_PHOTO_URL = `${BASE_URL}/images/MAR%20Head%20Shot%202026.jpg`;
-    const GLB_URL = `${BASE_URL}/models/turbo_engine_animation.glb`;
-    const USDZ_URL = `${BASE_URL}/models/Turbo_Engine_Animation.usdz`;
+    const PUBLIC_PHOTO_URL = "https://avertek.github.io/MAR-business-card/images/MAR%20Head%20Shot%202026.jpg";
+    // Set to true if Turbo_Engine_Animation.usdz already has embedded audio
+    const HAS_EMBEDDED_IOS_AUDIO = false;
 
     let qrGenerated = false;
-
-    const arLaunchLink = document.getElementById("arLaunchLink");
-    const arAudio = document.getElementById("arAudio");
-
-    function isIOSDevice() {
-      return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    }
-
-    function isAndroidDevice() {
-      return /Android/i.test(navigator.userAgent);
-    }
-
-    // Configure the native AR link for the current platform on load
-    if (isIOSDevice()) {
-      arLaunchLink.setAttribute("rel", "ar");
-      arLaunchLink.href = USDZ_URL;
-    } else if (isAndroidDevice()) {
-      const fallback = encodeURIComponent(window.location.href);
-      arLaunchLink.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(GLB_URL)}&mode=ar_preferred&title=AVERtek%204D%20AR#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
-    } else {
-      arLaunchLink.href = "#";
-    }
-
-    arLaunchLink.addEventListener("click", function (event) {
-      if (!isIOSDevice() && !isAndroidDevice()) {
-        event.preventDefault();
-        document.getElementById("desktopModal").classList.add("open");
-        return;
-      }
-
-      if (arAudio) {
-        arAudio.pause();
-        arAudio.currentTime = 0;
-        const playPromise = arAudio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(function (err) {
-            console.warn("Audio playback was blocked or failed:", err);
-          });
-        }
-      }
-    });
-
-    // Stop audio when user leaves or backgrounds the page
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden && arAudio) {
-        arAudio.pause();
-      }
-    });
 
     function downloadVCard() {
       const vCardData = [
@@ -392,6 +378,118 @@
         closeModal("qrModal");
         closeModal("desktopModal");
       }
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      const mv = document.getElementById("arViewer");
+      const arBtn = document.getElementById("ar-button-main");
+      const btnText = arBtn.querySelector(".btn-text");
+      const allAudioElements = document.querySelectorAll("audio");
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+      function stopAllAudio() {
+        allAudioElements.forEach(audio => {
+          audio.pause();
+          audio.currentTime = 0;
+        });
+      }
+
+      // Only strip external audio src on iOS if the USDZ already contains embedded audio
+      if (isIOS && HAS_EMBEDDED_IOS_AUDIO) {
+        allAudioElements.forEach(audio => {
+          audio.removeAttribute("src");
+          audio.load();
+        });
+      }
+
+      document.querySelectorAll("a, button").forEach(el => {
+        el.addEventListener("click", () => {
+          if (el.id !== "ar-button-main") {
+            stopAllAudio();
+          }
+        });
+      });
+
+      window.addEventListener("focus", stopAllAudio);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          stopAllAudio();
+        }
+      });
+
+      // Throttled Progress Handler (same as Alexan West End)
+      let lastPercent = -1;
+      mv.addEventListener("progress", (e) => {
+        const percent = Math.round(e.detail.totalProgress * 100);
+        if (percent !== lastPercent) {
+          lastPercent = percent;
+          if (percent < 100) {
+            btnText.textContent = `Loading (${percent}%)`;
+            arBtn.setAttribute("disabled", "true");
+          } else {
+            btnText.textContent = "Launch 4D AR Experience";
+            arBtn.removeAttribute("disabled");
+          }
+        }
+      });
+
+      // Backup handler for cached assets
+      mv.addEventListener("load", () => {
+        btnText.textContent = "Launch 4D AR Experience";
+        arBtn.removeAttribute("disabled");
+      });
+
+      function triggerAR() {
+        stopAllAudio();
+
+        const isDesktop = !/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) &&
+          !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        if (isDesktop) {
+          document.getElementById("desktopModal").classList.add("open");
+          return;
+        }
+
+        // 1. Reset 3D animation timeline to frame zero and ensure playback is active
+        if (mv) {
+          mv.currentTime = 0;
+          if (typeof mv.play === "function") {
+            mv.play();
+          }
+        }
+
+        // 2. Direct Safe Activation Call (Alexan West End pattern)
+        if (mv && typeof mv.activateAR === "function") {
+          mv.activateAR().catch(err => {
+            console.warn("AR activation warning:", err);
+            if (isIOS) {
+              alert("To view in AR on iOS, please open this page in Safari (third-party browsers like Edge/Chrome do not support native AR Quick Look).");
+            } else {
+              alert("AR is initializing. Please wait a moment and try again.");
+            }
+          });
+        } else {
+          if (isIOS) {
+            alert("AR Quick Look requires Safari on iOS.");
+          } else {
+            alert("AR features require a supported mobile device with AR capabilities.");
+          }
+        }
+
+        // 3. Audio playback (bypassed on iOS if USDZ has embedded audio)
+        const audio = document.getElementById("audio-ar");
+        const skipAudio = isIOS && HAS_EMBEDDED_IOS_AUDIO;
+
+        if (!skipAudio && audio) {
+          audio.currentTime = 0;
+          audio.loop = true;
+          audio.muted = false;
+          audio.play().catch(err => console.warn("Audio playback restriction:", err));
+        }
+      }
+
+      arBtn.addEventListener("click", triggerAR);
     });
   </script>
 
