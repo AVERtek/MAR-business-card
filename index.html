@@ -85,12 +85,36 @@
       letter-spacing: 0.5px;
       cursor: pointer;
       white-space: nowrap;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
       transition: opacity 0.2s ease;
     }
 
     .btn-primary:hover {
       opacity: 0.9;
+    }
+
+    .btn-ar {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      background-color: transparent;
+      color: var(--accent-gold);
+      border: 2px solid var(--accent-gold);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-bottom: 16px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-ar:hover {
+      background-color: var(--accent-gold);
+      color: #181a1c;
     }
 
     .links {
@@ -111,6 +135,7 @@
       font-weight: 500;
       border: 1px solid #3c4045;
       white-space: nowrap;
+      cursor: pointer;
       transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
@@ -124,21 +149,90 @@
       font-size: 0.78rem;
       color: var(--text-muted);
     }
+
+    /* QR Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--card-bg);
+      border: 1px solid #3c4045;
+      border-top: 4px solid var(--accent-gold);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 340px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      word-break: break-all;
+    }
+
+    .qr-wrapper {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 12px;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .btn-close-modal {
+      display: block;
+      width: 100%;
+      padding: 11px;
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
 
   <main class="card">
-    <!-- Replace src with your headshot URL or upload profile.jpg to the same repo -->
-    <img src="images/MAR Head Shot 2026.jpg" alt="Profile Photo" class="avatar" />
+    <img src="images/MAR Head Shot 2026.jpg" alt="Michael Renzi Profile Photo" class="avatar" />
 
     <h1>Michael Renzi</h1>
     <div class="title">CEO</div>
     <div class="company">AVERtek</div>
 
-    <button class="btn-primary" onclick="downloadVCard()">Save Contact</button>
+    <button type="button" class="btn-primary" onclick="downloadVCard()">Save Contact</button>
+
+    <a id="webarBtn" href="https://avertek.net" target="_blank" rel="noopener" class="btn-ar">
+      Launch WebAR Experience
+    </a>
 
     <div class="links">
+      <button type="button" class="link-btn" onclick="openQrModal()">Share via QR Code</button>
       <a href="tel:+19492894844" class="link-btn">Call Me</a>
       <a href="mailto:michael@avertek.net" class="link-btn">Email Me</a>
       <a href="https://avertek.net" target="_blank" rel="noopener" class="link-btn">Visit Website</a>
@@ -150,7 +244,29 @@
     </div>
   </main>
 
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" onclick="handleBackdropClick(event)">
+    <div class="modal-box">
+      <div id="qrModalTitle" class="modal-title">Scan to View Card</div>
+      <div id="qrUrlLabel" class="modal-sub"></div>
+      <div class="qr-wrapper">
+        <div id="qrcode"></div>
+      </div>
+      <button type="button" class="btn-close-modal" onclick="closeQrModal()">Close</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script>
+    // Replace this URL with your actual WebAR experience URL
+    const WEBAR_URL = "https://avertek.net";
+
+    // Replace YOUR_USERNAME and REPO_NAME with your GitHub Pages repository path
+    const PUBLIC_PHOTO_URL = "https://YOUR_USERNAME.github.io/REPO_NAME/images/MAR%20Head%20Shot%202026.jpg";
+
+    document.getElementById("webarBtn").href = WEBAR_URL;
+
+    let qrGenerated = false;
+
     function downloadVCard() {
       const vCardData = [
         "BEGIN:VCARD",
@@ -159,23 +275,58 @@
         "FN:Michael Renzi",
         "ORG:AVERtek",
         "TITLE:CEO",
-        "PHOTO;VALUE=img src=images/MAR Head Shot 2026.jpg",
+        `PHOTO;TYPE=JPEG;VALUE=uri:${PUBLIC_PHOTO_URL}`,
         "TEL;TYPE=CELL:+19492894844",
         "EMAIL;TYPE=WORK:michael@avertek.net",
         "URL:https://avertek.net",
         "END:VCARD"
-      ].join("\n");
+      ].join("\r\n");
 
       const blob = new Blob([vCardData], { type: "text/vcard;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "contact.vcf";
+      a.download = "Michael_Renzi_AVERtek.vcf";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
+
+    function openQrModal() {
+      const shareUrl = window.location.href;
+      document.getElementById("qrUrlLabel").textContent = shareUrl;
+
+      if (!qrGenerated && typeof QRCode !== "undefined") {
+        new QRCode(document.getElementById("qrcode"), {
+          text: shareUrl,
+          width: 190,
+          height: 190,
+          colorDark: "#1e2022",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+        qrGenerated = true;
+      }
+
+      document.getElementById("qrModal").classList.add("open");
+    }
+
+    function closeQrModal() {
+      document.getElementById("qrModal").classList.remove("open");
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target.id === "qrModal") {
+        closeQrModal();
+      }
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeQrModal();
+      }
+    });
   </script>
 
 </body>
