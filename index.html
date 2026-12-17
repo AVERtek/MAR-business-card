@@ -86,36 +86,12 @@
       letter-spacing: 0.5px;
       cursor: pointer;
       white-space: nowrap;
-      margin-bottom: 10px;
+      margin-bottom: 16px;
       transition: opacity 0.2s ease;
     }
 
     .btn-primary:hover {
       opacity: 0.9;
-    }
-
-    .btn-ar {
-      display: block;
-      width: 100%;
-      padding: 13px;
-      background-color: transparent;
-      color: var(--accent-gold);
-      border: 2px solid var(--accent-gold);
-      border-radius: 10px;
-      font-size: 0.92rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      text-decoration: none;
-      cursor: pointer;
-      white-space: nowrap;
-      margin-bottom: 16px;
-      transition: background-color 0.2s ease, color 0.2s ease;
-    }
-
-    .btn-ar:hover {
-      background-color: var(--accent-gold);
-      color: #181a1c;
     }
 
     .links {
@@ -145,21 +121,46 @@
       background-color: #34383d;
     }
 
+    .btn-ar {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      background-color: transparent;
+      color: var(--accent-gold);
+      border: 2px solid var(--accent-gold);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      margin-top: 14px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-ar:hover {
+      background-color: var(--accent-gold);
+      color: #181a1c;
+    }
+
     .footer {
       margin-top: 24px;
       font-size: 0.78rem;
       color: var(--text-muted);
     }
 
-    /* Hidden model-viewer for direct-to-AR launch */
+    /* Keep model-viewer mounted on-screen (visually hidden) for AR handoff */
     model-viewer#arViewer {
       position: fixed;
+      bottom: 0;
+      right: 0;
       width: 1px;
       height: 1px;
-      opacity: 0;
+      opacity: 0.01;
       pointer-events: none;
-      left: -9999px;
-      top: -9999px;
+      z-index: -1;
     }
 
     /* Modals */
@@ -240,10 +241,6 @@
 
     <button type="button" class="btn-primary" onclick="downloadVCard()">Save Contact</button>
 
-    <button type="button" class="btn-ar" onclick="launchAR()">
-      Launch 4D AR Experience
-    </button>
-
     <div class="links">
       <button type="button" class="link-btn" onclick="openQrModal()">Share via QR Code</button>
       <a href="tel:+19492894844" class="link-btn">Call Me</a>
@@ -252,12 +249,16 @@
       <a href="https://www.linkedin.com/in/michael-renzi-7053634/" target="_blank" rel="noopener" class="link-btn">LinkedIn</a>
     </div>
 
+    <button type="button" class="btn-ar" onclick="launchAR()">
+      Launch 4D AR Experience
+    </button>
+
     <div class="footer">
       Tap "Save Contact" to add directly to your phone
     </div>
   </main>
 
-  <!-- Hidden model-viewer: replace src and ios-src with your AR files -->
+  <!-- Hidden model-viewer for Android Scene Viewer / WebXR -->
   <model-viewer
     id="arViewer"
     src="models/turbo_engine_animation.glb"
@@ -268,6 +269,11 @@
     autoplay
     alt="AVERtek 4D AR Experience">
   </model-viewer>
+
+  <!-- Direct iOS Quick Look anchor fallback -->
+  <a id="iosArLink" rel="ar" href="models/Turbo_Engine_Animation.usdz" style="display: none;">
+    <img alt="" />
+  </a>
 
   <!-- Audio triggered on AR launch: replace src with your audio file -->
   <audio id="arAudio" src="audio/your-audio.mp3" preload="auto" playsinline></audio>
@@ -295,26 +301,30 @@
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script>
-    // GitHub Pages direct image URL (NOT the github.com/blob HTML page)
     const PUBLIC_PHOTO_URL = "https://avertek.github.io/MAR-business-card/images/MAR%20Head%20Shot%202026.jpg";
 
     let qrGenerated = false;
 
     const arViewer = document.getElementById("arViewer");
+    const iosArLink = document.getElementById("iosArLink");
     const arAudio = document.getElementById("arAudio");
 
-    function isMobileDevice() {
-      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    function isIOSDevice() {
+      return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     }
 
+    function isAndroidDevice() {
+      return /Android/i.test(navigator.userAgent);
+    }
+
     function launchAR() {
-      if (!isMobileDevice()) {
+      if (!isIOSDevice() && !isAndroidDevice()) {
         document.getElementById("desktopModal").classList.add("open");
         return;
       }
 
-      // Reset and play audio inside the user gesture to avoid duplicate tracks
+      // Start audio inside the user gesture to avoid duplicate tracks
       if (arAudio) {
         arAudio.pause();
         arAudio.currentTime = 0;
@@ -326,7 +336,10 @@
         }
       }
 
-      if (arViewer && typeof arViewer.activateAR === "function") {
+      // Use direct Quick Look anchor on iOS, model-viewer activateAR() on Android
+      if (isIOSDevice() && iosArLink) {
+        iosArLink.click();
+      } else if (arViewer && typeof arViewer.activateAR === "function") {
         arViewer.activateAR();
       }
     }
