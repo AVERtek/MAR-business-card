@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Michael Renzi Business Card</title>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <style>
     :root {
       --bg-dark: #26282A;
@@ -145,22 +144,14 @@
       color: #181a1c;
     }
 
+    .ar-img-shim {
+      display: none;
+    }
+
     .footer {
       margin-top: 24px;
       font-size: 0.78rem;
       color: var(--text-muted);
-    }
-
-    /* Keep model-viewer mounted on-screen (visually hidden) for AR handoff */
-    model-viewer#arViewer {
-      position: fixed;
-      bottom: 0;
-      right: 0;
-      width: 1px;
-      height: 1px;
-      opacity: 0.01;
-      pointer-events: none;
-      z-index: -1;
     }
 
     /* Modals */
@@ -249,33 +240,17 @@
       <a href="https://www.linkedin.com/in/michael-renzi-7053634/" target="_blank" rel="noopener" class="link-btn">LinkedIn</a>
     </div>
 
-    <button type="button" class="btn-ar" onclick="launchAR()">
-      Launch 4D AR Experience
-    </button>
+    <!-- Real anchor tag required for native iOS Quick Look (img must be first child) & Android Scene Viewer -->
+    <a id="arLaunchLink" class="btn-ar" href="https://avertek.github.io/MAR-business-card/models/Turbo_Engine_Animation.usdz">
+      <img class="ar-img-shim" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" />Launch 4D AR Experience
+    </a>
 
     <div class="footer">
       Tap "Save Contact" to add directly to your phone
     </div>
   </main>
 
-  <!-- Hidden model-viewer for Android Scene Viewer / WebXR -->
-  <model-viewer
-    id="arViewer"
-    src="models/turbo_engine_animation.glb"
-    ios-src="models/Turbo_Engine_Animation.usdz"
-    ar
-    ar-modes="webxr scene-viewer quick-look"
-    ar-scale="auto"
-    autoplay
-    alt="AVERtek 4D AR Experience">
-  </model-viewer>
-
-  <!-- Direct iOS Quick Look anchor fallback -->
-  <a id="iosArLink" rel="ar" href="models/Turbo_Engine_Animation.usdz" style="display: none;">
-    <img alt="" />
-  </a>
-
-  <!-- Audio triggered on AR launch: replace src with your audio file -->
+  <!-- Audio triggered on AR launch: replace src with your actual audio file -->
   <audio id="arAudio" src="audio/your-audio.mp3" preload="auto" playsinline></audio>
 
   <!-- QR Code Modal -->
@@ -301,12 +276,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script>
-    const PUBLIC_PHOTO_URL = "https://avertek.github.io/MAR-business-card/images/MAR%20Head%20Shot%202026.jpg";
+    const BASE_URL = "https://avertek.github.io/MAR-business-card";
+    const PUBLIC_PHOTO_URL = `${BASE_URL}/images/MAR%20Head%20Shot%202026.jpg`;
+    const GLB_URL = `${BASE_URL}/models/turbo_engine_animation.glb`;
+    const USDZ_URL = `${BASE_URL}/models/Turbo_Engine_Animation.usdz`;
 
     let qrGenerated = false;
 
-    const arViewer = document.getElementById("arViewer");
-    const iosArLink = document.getElementById("iosArLink");
+    const arLaunchLink = document.getElementById("arLaunchLink");
     const arAudio = document.getElementById("arAudio");
 
     function isIOSDevice() {
@@ -318,13 +295,24 @@
       return /Android/i.test(navigator.userAgent);
     }
 
-    function launchAR() {
+    // Configure the native AR link for the current platform on load
+    if (isIOSDevice()) {
+      arLaunchLink.setAttribute("rel", "ar");
+      arLaunchLink.href = USDZ_URL;
+    } else if (isAndroidDevice()) {
+      const fallback = encodeURIComponent(window.location.href);
+      arLaunchLink.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(GLB_URL)}&mode=ar_preferred&title=AVERtek%204D%20AR#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+    } else {
+      arLaunchLink.href = "#";
+    }
+
+    arLaunchLink.addEventListener("click", function (event) {
       if (!isIOSDevice() && !isAndroidDevice()) {
+        event.preventDefault();
         document.getElementById("desktopModal").classList.add("open");
         return;
       }
 
-      // Start audio inside the user gesture to avoid duplicate tracks
       if (arAudio) {
         arAudio.pause();
         arAudio.currentTime = 0;
@@ -335,26 +323,9 @@
           });
         }
       }
+    });
 
-      // Use direct Quick Look anchor on iOS, model-viewer activateAR() on Android
-      if (isIOSDevice() && iosArLink) {
-        iosArLink.click();
-      } else if (arViewer && typeof arViewer.activateAR === "function") {
-        arViewer.activateAR();
-      }
-    }
-
-    // Stop audio when exiting AR session
-    if (arViewer) {
-      arViewer.addEventListener("ar-status", function (event) {
-        if (event.detail.status === "not-presenting" && arAudio) {
-          arAudio.pause();
-          arAudio.currentTime = 0;
-        }
-      });
-    }
-
-    // Stop audio if the user leaves or backgrounds the page
+    // Stop audio when user leaves or backgrounds the page
     document.addEventListener("visibilitychange", function () {
       if (document.hidden && arAudio) {
         arAudio.pause();
