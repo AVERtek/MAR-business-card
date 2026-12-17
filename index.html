@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Michael Renzi Business Card</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <style>
     :root {
       --bg-dark: #26282A;
@@ -150,7 +151,18 @@
       color: var(--text-muted);
     }
 
-    /* QR Modal */
+    /* Hidden model-viewer for direct-to-AR launch */
+    model-viewer#arViewer {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      top: -9999px;
+    }
+
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -185,10 +197,11 @@
     }
 
     .modal-sub {
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       color: var(--text-muted);
       margin-bottom: 18px;
-      word-break: break-all;
+      word-break: break-word;
+      line-height: 1.45;
     }
 
     .qr-wrapper {
@@ -227,9 +240,9 @@
 
     <button type="button" class="btn-primary" onclick="downloadVCard()">Save Contact</button>
 
-    <a id="webarBtn" href="https://avertek.net" target="_blank" rel="noopener" class="btn-ar">
-      Launch WebAR Experience
-    </a>
+    <button type="button" class="btn-ar" onclick="launchAR()">
+      Launch 4D AR Experience
+    </button>
 
     <div class="links">
       <button type="button" class="link-btn" onclick="openQrModal()">Share via QR Code</button>
@@ -244,28 +257,96 @@
     </div>
   </main>
 
-  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" onclick="handleBackdropClick(event)">
+  <!-- Hidden model-viewer: replace src and ios-src with your AR files -->
+  <model-viewer
+    id="arViewer"
+    src="models/your-model.glb"
+    ios-src="models/your-model.usdz"
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    ar-scale="auto"
+    autoplay
+    alt="AVERtek 4D AR Experience">
+  </model-viewer>
+
+  <!-- Audio triggered on AR launch: replace src with your audio file -->
+  <audio id="arAudio" src="audio/your-audio.mp3" preload="auto" playsinline></audio>
+
+  <!-- QR Code Modal -->
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" onclick="handleBackdropClick(event, 'qrModal')">
     <div class="modal-box">
       <div id="qrModalTitle" class="modal-title">Scan to View Card</div>
       <div id="qrUrlLabel" class="modal-sub"></div>
       <div class="qr-wrapper">
         <div id="qrcode"></div>
       </div>
-      <button type="button" class="btn-close-modal" onclick="closeQrModal()">Close</button>
+      <button type="button" class="btn-close-modal" onclick="closeModal('qrModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Desktop AR Notice Modal -->
+  <div id="desktopModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="desktopModalTitle" onclick="handleBackdropClick(event, 'desktopModal')">
+    <div class="modal-box">
+      <div id="desktopModalTitle" class="modal-title">Mobile Device Required</div>
+      <div class="modal-sub">Open this card on your iPhone or Android device to launch the 4D AR experience directly.</div>
+      <button type="button" class="btn-close-modal" onclick="closeModal('desktopModal')">Got It</button>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script>
-    // Replace this URL with your actual WebAR experience URL
-    const WEBAR_URL = "https://avertek.net";
-
-    // Replace YOUR_USERNAME and REPO_NAME with your GitHub Pages repository path
-    const PUBLIC_PHOTO_URL = "https://github.com/AVERtek/MAR-business-card/blob/main/images/MAR%20Head%20Shot%202026.jpg";
-
-    document.getElementById("webarBtn").href = WEBAR_URL;
+    // GitHub Pages direct image URL (NOT the github.com/blob HTML page)
+    const PUBLIC_PHOTO_URL = "https://avertek.github.io/MAR-business-card/images/MAR%20Head%20Shot%202026.jpg";
 
     let qrGenerated = false;
+
+    const arViewer = document.getElementById("arViewer");
+    const arAudio = document.getElementById("arAudio");
+
+    function isMobileDevice() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+
+    function launchAR() {
+      if (!isMobileDevice()) {
+        document.getElementById("desktopModal").classList.add("open");
+        return;
+      }
+
+      // Reset and play audio inside the user gesture to avoid duplicate tracks
+      if (arAudio) {
+        arAudio.pause();
+        arAudio.currentTime = 0;
+        const playPromise = arAudio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(function (err) {
+            console.warn("Audio playback was blocked or failed:", err);
+          });
+        }
+      }
+
+      if (arViewer && typeof arViewer.activateAR === "function") {
+        arViewer.activateAR();
+      }
+    }
+
+    // Stop audio when exiting AR session
+    if (arViewer) {
+      arViewer.addEventListener("ar-status", function (event) {
+        if (event.detail.status === "not-presenting" && arAudio) {
+          arAudio.pause();
+          arAudio.currentTime = 0;
+        }
+      });
+    }
+
+    // Stop audio if the user leaves or backgrounds the page
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && arAudio) {
+        arAudio.pause();
+      }
+    });
 
     function downloadVCard() {
       const vCardData = [
@@ -312,19 +393,20 @@
       document.getElementById("qrModal").classList.add("open");
     }
 
-    function closeQrModal() {
-      document.getElementById("qrModal").classList.remove("open");
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.remove("open");
     }
 
-    function handleBackdropClick(event) {
-      if (event.target.id === "qrModal") {
-        closeQrModal();
+    function handleBackdropClick(event, modalId) {
+      if (event.target.id === modalId) {
+        closeModal(modalId);
       }
     }
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        closeQrModal();
+        closeModal("qrModal");
+        closeModal("desktopModal");
       }
     });
   </script>
