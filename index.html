@@ -152,93 +152,27 @@
       pointer-events: none;
     }
 
-    .ar-target-guide {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background-color: #26292d;
-      border: 1px dashed rgba(255, 223, 0, 0.55);
-      color: var(--text-light);
-      font-size: 0.8rem;
-      line-height: 1.4;
-    }
-
-    .ar-target-guide strong {
-      color: var(--accent-gold);
-    }
-
     .ar-status-note {
-      margin-top: 6px;
+      margin-top: 8px;
       font-size: 0.78rem;
       color: var(--text-muted);
       min-height: 18px;
     }
 
+    /* Hidden model-viewer instance kept mounted for direct AR activation */
     model-viewer#arViewer {
-      width: 100%;
-      height: 130px;
-      margin-top: 12px;
-      border-radius: 12px;
-      background-color: #17191b;
-      --progress-bar-color: var(--accent-gold);
+      position: fixed;
+      bottom: 0;
+      right: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      pointer-events: none;
+      --progress-bar-color: transparent;
     }
 
     model-viewer::part(default-ar-button) {
       display: none !important;
-    }
-
-    /* Floor Anchor Target Overlay (active during in-page WebXR sessions) */
-    .floor-anchor-prompt {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      display: none;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      z-index: 2000;
-      padding: 24px;
-      text-align: center;
-    }
-
-    .floor-anchor-prompt.active {
-      display: flex;
-    }
-
-    .anchor-target-ring {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      border: 3px dashed var(--accent-gold);
-      box-shadow: 0 0 0 8px rgba(255, 223, 0, 0.15);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 16px;
-      animation: pulseTarget 1.8s ease-in-out infinite;
-    }
-
-    .anchor-target-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background-color: var(--accent-gold);
-    }
-
-    .anchor-instruction-pill {
-      background: rgba(30, 32, 34, 0.92);
-      color: var(--text-light);
-      border: 1px solid var(--accent-gold);
-      border-radius: 999px;
-      padding: 10px 18px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      max-width: 300px;
-    }
-
-    @keyframes pulseTarget {
-      0%, 100% { transform: scale(0.95); opacity: 0.85; }
-      50% { transform: scale(1.05); opacity: 1; }
     }
 
     .footer {
@@ -319,16 +253,6 @@
   <!-- Dedicated Audio Asset -->
   <audio id="audio-ar" src="audio/your-audio.mp3" preload="none" loop></audio>
 
-  <!-- Floor Anchor Target Overlay (WebXR sessions) -->
-  <div id="floorAnchorPrompt" class="floor-anchor-prompt" aria-live="polite">
-    <div class="anchor-target-ring">
-      <div class="anchor-target-dot"></div>
-    </div>
-    <div id="floorAnchorText" class="anchor-instruction-pill">
-      Point camera at a textured floor and move slowly to anchor
-    </div>
-  </div>
-
   <main class="card">
     <img src="images/MAR Head Shot 2026.jpg" alt="Michael Renzi Profile Photo" class="avatar" />
 
@@ -349,13 +273,8 @@
     <button id="ar-button-main" type="button" class="btn-ar" disabled>
       <span class="btn-text">Loading (0%)</span>
     </button>
-
-    <div class="ar-target-guide">
-      <strong>Floor Anchor Tip:</strong> Once AR opens, aim at a well-lit, textured floor and move slowly to place and anchor the 4D model.
-    </div>
     <div id="arStatusNote" class="ar-status-note"></div>
 
-    <!-- Adjust scale (e.g., "0.05 0.05 0.05" or "0.1 0.1 0.1") to match your model's exported units -->
     <model-viewer
       id="arViewer"
       src="model/turbo_engine_animation_1.glb"
@@ -367,7 +286,6 @@
       scale="0.005 0.005 0.005"
       loading="eager"
       autoplay
-      camera-controls
       interaction-prompt="none"
       alt="AVERtek 4D AR Experience">
       <button slot="ar-button" style="display:none;"></button>
@@ -475,8 +393,6 @@
       const arBtn = document.getElementById("ar-button-main");
       const btnText = arBtn.querySelector(".btn-text");
       const statusNote = document.getElementById("arStatusNote");
-      const anchorPrompt = document.getElementById("floorAnchorPrompt");
-      const anchorText = document.getElementById("floorAnchorText");
       const allAudioElements = document.querySelectorAll("audio");
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -486,10 +402,6 @@
           audio.pause();
           audio.currentTime = 0;
         });
-      }
-
-      function hideAnchorPrompt() {
-        anchorPrompt.classList.remove("active");
       }
 
       if (isIOS && HAS_EMBEDDED_IOS_AUDIO) {
@@ -507,15 +419,10 @@
         });
       });
 
-      window.addEventListener("focus", () => {
-        stopAllAudio();
-        hideAnchorPrompt();
-      });
-
+      window.addEventListener("focus", stopAllAudio);
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           stopAllAudio();
-          hideAnchorPrompt();
         }
       });
 
@@ -548,25 +455,8 @@
       });
 
       mv.addEventListener("ar-status", (event) => {
-        const status = event.detail.status;
-        if (status === "session-started") {
-          anchorText.textContent = "Point camera at a textured floor and move slowly to anchor";
-          anchorPrompt.classList.add("active");
-        } else if (status === "object-placed") {
-          anchorText.textContent = "Anchored to floor — walk around or pinch to scale";
-          setTimeout(hideAnchorPrompt, 2000);
-        } else if (status === "not-presenting" || status === "failed") {
-          hideAnchorPrompt();
+        if (event.detail.status === "not-presenting" || event.detail.status === "failed") {
           stopAllAudio();
-        }
-      });
-
-      mv.addEventListener("ar-tracking", (event) => {
-        if (!anchorPrompt.classList.contains("active")) return;
-        if (event.detail.status === "not-tracking") {
-          anchorText.textContent = "No floor texture detected yet — aim at a patterned floor or rug";
-        } else if (event.detail.status === "tracking") {
-          anchorText.textContent = "Floor surface tracked — tap to anchor the model";
         }
       });
 
@@ -591,7 +481,6 @@
         if (mv && typeof mv.activateAR === "function") {
           mv.activateAR().catch(err => {
             console.warn("AR activation warning:", err);
-            hideAnchorPrompt();
             if (isIOS) {
               alert("To view in AR on iOS, please open this page in Safari (third-party browsers like Edge/Chrome do not support native AR Quick Look).");
             } else {
