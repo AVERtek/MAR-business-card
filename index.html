@@ -159,7 +159,6 @@
       min-height: 18px;
     }
 
-    /* Compact stage kept visible in layout flow so model-viewer AR stays active */
     model-viewer#arViewer {
       width: 100%;
       height: 120px;
@@ -173,7 +172,7 @@
       display: none !important;
     }
 
-    /* Floor Anchor Target & Guidance Overlay (shown during WebXR session before placement) */
+    /* Floor Anchor Target & Guidance Overlay */
     .floor-anchor-prompt {
       position: fixed;
       inset: 0;
@@ -305,7 +304,7 @@
   <!-- Dedicated Audio Asset -->
   <audio id="audio-ar" src="audio/your-audio.mp3" preload="none" loop></audio>
 
-  <!-- Floor Anchor Target & Prompt (WebXR sessions) -->
+  <!-- Floor Anchor Target & Prompt -->
   <div id="floorAnchorPrompt" class="floor-anchor-prompt" aria-live="polite">
     <div class="anchor-target-ring">
       <div class="anchor-target-dot"></div>
@@ -337,6 +336,7 @@
     </button>
     <div id="arStatusNote" class="ar-status-note"></div>
 
+    <!-- Adjust scale (e.g., "0.1 0.1 0.1" or "0.05 0.05 0.05") if exported in mm/cm -->
     <model-viewer
       id="arViewer"
       src="model/turbo_engine_animation_1.glb"
@@ -345,6 +345,7 @@
       ar-modes="webxr scene-viewer quick-look"
       ar-placement="floor"
       ar-scale="auto"
+      scale="0.1 0.1 0.1"
       loading="eager"
       autoplay
       camera-controls
@@ -379,7 +380,6 @@
     </div>
   </div>
 
-  <!-- Pinned production build matching Alexan West End -->
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
@@ -528,7 +528,6 @@
         statusNote.textContent = "";
       });
 
-      // Floor anchor tracking & placement prompts during WebXR sessions
       mv.addEventListener("ar-status", (event) => {
         const status = event.detail.status;
         if (status === "session-started") {
